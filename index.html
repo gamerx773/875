@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MATH MATRIX: TITAN EDITION</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=JetBrains+Mono&display=swap');
+        :root { --neon: #00f2ff; --pink: #ff007a; --gold: #f1c40f; --bg: #000; --glass: rgba(10, 10, 25, 0.95); --red: #ff3e3e; --royal: #9b59b6; --gray: #444; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: white; font-family: 'JetBrains Mono', monospace; }
+        canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        
+        #royal-banner { position: fixed; top: 0; left: 0; right: 0; height: 40px; background: var(--gold); color: #000; z-index: 3000; display: none; align-items: center; justify-content: center; font-family: 'Orbitron'; font-size: 0.55rem; font-weight: 900; border-bottom: 2px solid var(--gold); text-transform: uppercase; letter-spacing: 1px; }
+        
+        #hud { position: fixed; top: 45px; left: 0; right: 0; z-index: 2000; display: none; flex-direction: column; align-items: center; gap: 5px; padding: 5px 10px; background: linear-gradient(to bottom, rgba(0,0,0,1), transparent); }
+        .nav-bar { display: flex; gap: 4px; width: 100%; max-width: 500px; justify-content: center; }
+        .nav-btn { background: var(--glass); color: white; border: 1px solid rgba(0, 242, 255, 0.2); padding: 8px 2px; border-radius: 4px; font-family: 'Orbitron'; font-size: 0.45rem; cursor: pointer; flex: 1; backdrop-filter: blur(10px); transition: 0.2s; }
+        .nav-btn.active { background: var(--neon); color: #000; border-color: var(--neon); font-weight: 900; }
+        #gem-container { font-family: 'Orbitron'; color: var(--gold); background: rgba(0,0,0,0.8); padding: 4px 15px; border: 1px solid var(--gold); border-radius: 20px; font-size: 0.75rem; text-shadow: 0 0 10px rgba(241,196,15,0.5); }
+
+        .screen { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; padding: 185px 20px 40px; overflow-y: auto; background: rgba(0,0,0,0.85); backdrop-filter: blur(15px); }
+        .panel { background: var(--glass); border-radius: 10px; padding: 15px; border: 1px solid rgba(255,255,255,0.1); width: 100%; max-width: 450px; margin: 0 auto 15px; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .input-field { width: 100%; padding: 10px; margin: 5px 0; background: #111; border: 1px solid #333; color: white; border-radius: 5px; font-family: 'Orbitron'; text-align: center; font-size: 0.7rem; }
+        .action-btn { width: 100%; padding: 12px; border-radius: 5px; border: none; font-weight: 900; background: var(--pink); color: #fff; font-family: 'Orbitron'; font-size: 0.55rem; cursor: pointer; text-transform: uppercase; }
+
+        #q-text { font-size: 3rem; font-family: 'Orbitron'; color: var(--neon); text-align: center; margin-bottom: 15px; text-shadow: 0 0 15px var(--neon); }
+        #opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 350px; margin: 0 auto; }
+        .math-opt { width: 100%; padding: 15px; border-radius: 8px; border: 2px solid var(--neon); background: rgba(0, 242, 255, 0.05); color: white; font-family: 'Orbitron'; font-size: 1.1rem; cursor: pointer; }
+        
+        .item-card { background: var(--glass); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 8px; text-align: center; position: relative; }
+        .xp-bar { height: 4px; background: #222; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+        .xp-fill { height: 100%; background: var(--neon); transition: width 0.5s; }
+
+        #chat-box { height: 180px; overflow-y: auto; font-size: 0.65rem; border: 1px solid rgba(255,255,255,0.1); padding: 10px; margin-bottom: 10px; border-radius: 5px; background: rgba(0,0,0,0.3); }
+        .rank-row { display: flex; align-items: center; justify-content: space-between; padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.7rem; }
+        
+        #screen-banned { position: fixed; inset: 0; z-index: 9999; background: #000; color: var(--red); display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; font-family: 'Orbitron'; }
+    </style>
+</head>
+<body>
+    <div id="royal-banner">CONNECTING TO MATRIX...</div>
+    <canvas id="world"></canvas>
+    
+    <div id="screen-auth" class="screen" style="display:flex; justify-content:center; align-items:center; z-index:6000; padding:0; background:#000;">
+        <div class="panel" style="max-width:300px; border:2px solid var(--neon);">
+            <h2 style="font-family:'Orbitron'; color:var(--neon); text-align:center; font-size:0.9rem;">IDENTITY VERIFICATION</h2>
+            <input type="text" id="auth-u" class="input-field" placeholder="USER ID">
+            <input type="password" id="auth-p" class="input-field" placeholder="PASSCODE">
+            <button class="action-btn" style="background:var(--neon); color:#000;" onclick="Auth.execute()">INITIALIZE</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div class="nav-bar">
+            <button id="nav-core" class="nav-btn" onclick="Router.go('core')">MATH</button>
+            <button id="nav-shop" class="nav-btn" onclick="Router.go('shop')">SHOP</button>
+            <button id="nav-inv" class="nav-btn" onclick="Router.go('inv')">VAULT</button>
+            <button id="nav-duel" class="nav-btn" onclick="Router.go('duel')">DUEL</button>
+        </div>
+        <div id="gem-container">💎 <span id="gems-display">0</span></div>
+        <div class="nav-bar">
+            <button id="nav-rank" class="nav-btn" onclick="Router.go('rank')">LEADER</button>
+            <button id="nav-chat" class="nav-btn" onclick="Router.go('chat')">CHAT</button>
+            <button id="nav-king" class="nav-btn" style="display:none; color:var(--gold);" onclick="Router.go('king')">KING</button>
+        </div>
+    </div>
+
+    <div id="screen-core" class="screen">
+        <div style="text-align:center; margin:auto; width:100%;">
+            <div id="q-text">0 × 0</div>
+            <div id="opt-grid"></div>
+            <button class="action-btn" style="width:220px; margin-top:20px; background:var(--royal);" onclick="App.openCrate()">📦 MYSTERY CRATE (500)</button>
+        </div>
+    </div>
+
+    <div id="screen-shop" class="screen"><div id="shop-list" class="grid-2"></div></div>
+    
+    <div id="screen-inv" class="screen">
+        <h2 id="inv-title" style="font-family:'Orbitron'; text-align:center; font-size:1rem; margin-bottom:10px;">MY COLLECTION</h2>
+        <div id="inv-list" class="grid-2"></div>
+        <button id="back-to-self" class="action-btn" style="display:none; margin-top:15px;" onclick="App.drawInv()">BACK TO MY VAULT</button>
+    </div>
+
+    <div id="screen-duel" class="screen">
+        <div class="panel" style="border-color:var(--red);">
+            <h2 style="font-family:'Orbitron'; color:var(--red); text-align:center; font-size:1rem;">SPEED DUEL</h2>
+            <input type="number" id="wager-amt" class="input-field" placeholder="GEMS TO WAGER">
+            <button class="action-btn" style="background:var(--red);" onclick="App.startRaceSearch()">JOIN LOBBY</button>
+            <div id="race-status" style="text-align:center; margin-top:10px; font-size:0.6rem; opacity:0.6;">FIRST TO 10 WINS POT</div>
+        </div>
+    </div>
+
+    <div id="screen-chat" class="screen">
+        <div class="panel" style="border-color:var(--royal);">
+            <h3 style="color:var(--royal); font-family:Orbitron; font-size:0.7rem; margin-top:0;">COMM CHANNEL</h3>
+            <div id="chat-box"></div>
+            <div style="display:flex; gap:5px;">
+                <input type="text" id="chat-input" class="input-field" placeholder="TYPE MESSAGE...">
+                <button class="action-btn" style="width:70px; background:var(--royal);" onclick="App.sendChat()">SEND</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-king" class="screen">
+        <div class="panel" style="border-color:var(--gold);">
+            <h3 style="color:var(--gold); font-family:Orbitron; font-size:0.7rem;">ROYAL ADMINISTRATION</h3>
+            <input type="text" id="k-target" class="input-field" placeholder="TARGET USER">
+            <input type="number" id="k-amt" class="input-field" placeholder="GEMS">
+            <div class="grid-2">
+                <button class="action-btn" style="background:var(--gold); color:#000;" onclick="App.kingGift()">GIFT</button>
+                <button class="action-btn" style="background:var(--red); color:#fff;" onclick="App.kingBan()">BAN</button>
+            </div>
+        </div>
+        <div class="panel" style="border-color:var(--neon);">
+            <h3 style="color:var(--neon); font-family:Orbitron; font-size:0.7rem;">SHOP EDITOR</h3>
+            <input type="text" id="s-item" class="input-field" placeholder="ANIMAL NAME (FROM LIBRARY)">
+            <input type="number" id="s-price" class="input-field" placeholder="PRICE">
+            <button class="action-btn" style="background:var(--neon); color:#000;" onclick="App.kingAddShop()">PUSH TO SHOP</button>
+            <p style="font-size:0.5rem; opacity:0.6; margin-top:10px;">*Must match name in Animal Library (COW, DRAGON, etc)</p>
+        </div>
+    </div>
+
+    <div id="screen-rank" class="screen"><div id="leaderboard-box" class="panel"></div></div>
+    <div id="screen-banned"><h1>TERMINATED</h1><p>ACCESS PERMANENTLY REVOKED BY KING</p></div>
+
+<script>
+// --- FIREBASE INITIALIZATION ---
+const firebaseConfig = { databaseURL: "https://nexus-firebase-900d4-default-rtdb.firebaseio.com/" };
+firebase.initializeApp(firebaseConfig);
+const DB = firebase.database();
+
+const AnimalLibrary = {
+    "COW": { levels: ["🐄", "🐂", "🐃"], tier: "COMMON" },
+    "CHICK": { levels: ["🐣", "🐔", "🍗"], tier: "COMMON" },
+    "PIG": { levels: ["🐷", "🐖", "🐗"], tier: "COMMON" },
+    "RABBIT": { levels: ["🐇", "🐰", "💨"], tier: "COMMON" },
+    "DOG": { levels: ["🐶", "🐕", "🐺"], tier: "RARE" },
+    "CAT": { levels: ["🐱", "🐈", "🦁"], tier: "RARE" },
+    "SNAKE": { levels: ["🥚", "🐍", "🐲"], tier: "RARE" },
+    "BIRD": { levels: ["🥚", "🦅", "🔥"], tier: "EPIC" },
+    "FISH": { levels: ["🐟", "🦈", "🐳"], tier: "EPIC" },
+    "HORSE": { levels: ["🐎", "🏇", "🦄"], tier: "EPIC" },
+    "DRAGON": { levels: ["🥚", "🦎", "🐉"], tier: "MYTHIC" },
+    "ALIEN": { levels: ["👽", "🛸", "👾"], tier: "MYTHIC" },
+    "ROBOT": { levels: ["🤖", "🦾", "🛸"], tier: "MYTHIC" }
+};
+
+const Auth = {
+    async execute() {
+        const u = document.getElementById('auth-u').value.toUpperCase().trim();
+        const p = document.getElementById('auth-p').value.trim();
+        if(!u || !p) return;
+        const snap = await DB.ref('users/'+u).once('value');
+        const d = snap.val();
+        if(!d) {
+            const n = { name: u, pass: p, gems: 500, items: [], animalXP: {}, streak: 0 };
+            await DB.ref('users/'+u).set(n); this.login(n);
+        } else if(d.pass === p) this.login(d);
+        else alert("ACCESS DENIED");
+    },
+    login(d) {
+        document.getElementById('screen-auth').style.display='none';
+        document.getElementById('hud').style.display='flex';
+        document.getElementById('royal-banner').style.display='flex';
+        document.getElementById('royal-banner').innerText = `WELCOME, ${d.name}`;
+        if(d.name === 'KING') document.getElementById('nav-king').style.display='block';
+        App.init(d);
+    }
+};
+
+const Router = {
+    go(s) {
+        document.querySelectorAll('.screen').forEach(x => x.style.display='none');
+        document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+        document.getElementById('screen-'+s).style.display=(s==='core'?'flex':'block');
+        if(document.getElementById('nav-'+s)) document.getElementById('nav-'+s).classList.add('active');
+        if(s==='shop') App.drawShop();
+        if(s==='inv') App.drawInv();
+    }
+};
+
+const App = {
+    init(d) {
+        this.u = d.name; this.gems = d.gems; this.items = d.items || [];
+        this.animalXP = d.animalXP || {}; this.setupListeners(); this.checkDaily(); this.nextQ(); Router.go('core'); this.init3D();
+    },
+
+    setupListeners() {
+        DB.ref('users/'+this.u+'/gems').on('value', s => {
+            this.gems = s.val()||0; document.getElementById('gems-display').innerText = this.gems.toLocaleString();
+        });
+        DB.ref('system/chat').limitToLast(15).on('value', s => {
+            const b = document.getElementById('chat-box'); b.innerHTML = '';
+            s.forEach(c => { b.innerHTML += `<div><span style="color:var(--neon)">[${c.val().u}]</span>: ${c.val().m}</div>`; });
+            b.scrollTop = b.scrollHeight;
+        });
+        DB.ref('system/shop').on('value', s => { this.shopData = s.val()||{}; });
+        DB.ref('users').on('value', s => {
+            const b = document.getElementById('leaderboard-box'); b.innerHTML = '<h3 style="font-family:Orbitron; font-size:0.7rem;">RANKINGS</h3>';
+            let arr = []; s.forEach(c => { if(c.val().name !== 'KING') arr.push(c.val()); });
+            arr.sort((a,b)=>b.gems-a.gems).forEach((u,i) => {
+                b.innerHTML += `<div class="rank-row"><span>#${i+1} ${u.name}</span><span>${(u.gems||0).toLocaleString()}💎 <button class="scout-btn" style="background:var(--neon); border:none; border-radius:3px; font-family:Orbitron; font-size:0.4rem; padding:2px 5px; cursor:pointer;" onclick="App.drawInv('${u.name}')">SCOUT</button></span></div>`;
+            });
+        });
+        DB.ref('system/blacklist/'+this.u).on('value', s => { if(s.exists()) document.getElementById('screen-banned').style.display='flex'; });
+    },
+
+    async checkDaily() {
+        const today = new Date().toDateString();
+        const snap = await DB.ref('users/'+this.u+'/last_login').once('value');
+        if(snap.val() !== today) {
+            const streakSnap = await DB.ref('users/'+this.u+'/streak').once('value');
+            let s = (streakSnap.val()||0)+1; if(s > 7) s = 1;
+            let rew = s * 100; this.gems += rew;
+            DB.ref('users/'+this.u).update({last_login:today, streak:s, gems:this.gems});
+            alert(`DAILY STREAK: DAY ${s}\n+${rew} GEMS COLLECTED`);
+        }
+    },
+
+    nextQ() {
+        let a = rand(6,12), b = rand(6,12); this.ans = a*b;
+        document.getElementById('q-text').innerText = `${a} × ${b}`;
+        const g = document.getElementById('opt-grid'); g.innerHTML = '';
+        [this.ans, this.ans+rand(1,5), this.ans-rand(1,5), this.ans+10].sort(()=>Math.random()-0.5).forEach(o => {
+            const btn = document.createElement('button'); btn.className = 'math-opt'; btn.innerText = o;
+            btn.onclick = () => {
+                if(o === this.ans) {
+                    this.gems += 100; confetti({particleCount:40, spread:50, origin:{y:0.8}});
+                    this.items.forEach(i => { 
+                        if(AnimalLibrary[i]) {
+                            this.animalXP[i] = (this.animalXP[i]||0)+1; 
+                            if(this.animalXP[i] === 1000) DB.ref('system/chat').push({u:'SYSTEM', m:`👑 ${this.u} HAS EVOLVED A MAX LEVEL ${i}!`});
+                        }
+                    });
+                } else this.gems = Math.max(0, this.gems - 100);
+                DB.ref('users/'+this.u).update({gems:this.gems, animalXP:this.animalXP}); this.nextQ();
+            };
+            g.appendChild(btn);
+        });
+    },
+
+    openCrate() {
+        if(this.gems < 500) return alert("NOT ENOUGH GEMS");
+        this.gems -= 500;
+        const r = Math.random();
+        let p = r < 0.05 ? "DRAGON" : (r < 0.2 ? "DOG" : "CHICK");
+        this.items.push(p);
+        DB.ref('users/'+this.u).update({gems:this.gems, items:this.items});
+        alert(`📦 CRATE OPENED: YOU FOUND A ${p}!`);
+    },
+
+    drawShop() {
+        const l = document.getElementById('shop-list'); l.innerHTML = '';
+        Object.keys(this.shopData||{}).forEach(k => {
+            const i = this.shopData[k];
+            let icon = AnimalLibrary[i.name] ? AnimalLibrary[i.name].levels[0] : "📦";
+            l.innerHTML += `<div class="item-card">
+                <div style="font-size:2rem">${icon}</div><b>${i.name}</b><br><small>${i.price}💎</small>
+                <button class="action-btn" style="margin-top:5px; height:30px; padding:0;" onclick="App.buy('${i.name}', ${i.price})">BUY</button></div>`;
+        });
+    },
+
+    buy(n, p) {
+        if(this.gems < p) return alert("INSUFFICIENT GEMS");
+        this.gems -= p; this.items.push(n);
+        DB.ref('users/'+this.u).update({gems:this.gems, items:this.items});
+        confetti();
+    },
+
+    drawInv(target = null) {
+        const isScout = target !== null; Router.go('inv');
+        const list = document.getElementById('inv-list'); list.innerHTML = '';
+        document.getElementById('inv-title').innerText = isScout ? `${target}'S VAULT` : "MY COLLECTION";
+        document.getElementById('back-to-self').style.display = isScout ? 'block' : 'none';
+
+        const render = (it, xp) => {
+            const counts = {}; (it||[]).forEach(x => counts[x] = (counts[x]||0)+1);
+            Object.keys(counts).forEach(name => {
+                let icon = "📦", curXP = xp[name] || 0, lv = 0, color = "var(--gray)";
+                if(AnimalLibrary[name]) {
+                    const a = AnimalLibrary[name];
+                    lv = curXP >= 1000 ? 2 : (curXP >= 200 ? 1 : 0);
+                    icon = a.levels[lv];
+                    if(a.tier === "RARE") color = "var(--neon)";
+                    if(a.tier === "EPIC") color = "var(--royal)";
+                    if(a.tier === "MYTHIC") color = "var(--gold)";
+                }
+                list.innerHTML += `<div class="item-card" style="border-color:${color}">
+                    ${counts[name]>1?`<div style="position:absolute; top:5px; right:5px; background:var(--pink); font-size:0.5rem; padding:2px 4px; border-radius:3px;">x${counts[name]}</div>`:''}
+                    <div style="font-size:2.2rem; filter:drop-shadow(0 0 5px ${color})">${icon}</div>
+                    <b style="font-size:0.5rem; color:${color}">${name}</b><br>
+                    <div class="xp-bar"><div class="xp-fill" style="width:${Math.min(100,(curXP/1000)*100)}%; background:${color}"></div></div>
+                    <small style="font-size:0.45rem; opacity:0.6;">LVL ${lv+1} (${curXP} XP)</small></div>`;
+            });
+        };
+        if(isScout) DB.ref('users/'+target).once('value', s => render(s.val().items, s.val().animalXP||{}));
+        else render(this.items, this.animalXP);
+    },
+
+    sendChat() {
+        const m = document.getElementById('chat-input').value;
+        if(m) { DB.ref('system/chat').push({u:this.u, m:m}); document.getElementById('chat-input').value=''; }
+    },
+
+    kingGift() {
+        const t = document.getElementById('k-target').value.toUpperCase();
+        const a = parseInt(document.getElementById('k-amt').value);
+        DB.ref('users/'+t+'/gems').transaction(c => (c||0)+a); alert(`GIFTED ${a} TO ${t}`);
+    },
+    kingBan() {
+        const t = document.getElementById('k-target').value.toUpperCase();
+        DB.ref('system/blacklist/'+t).set(true); alert(`${t} TERMINATED`);
+    },
+    kingAddShop() {
+        const n = document.getElementById('s-item').value.toUpperCase();
+        const p = document.getElementById('s-price').value;
+        DB.ref('system/shop').push({name:n, price:p}); alert(`${n} ADDED TO SHOP`);
+    },
+
+    init3D() {
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('world'), alpha: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(10,3,100,16), new THREE.MeshBasicMaterial({color:0x00f2ff, wireframe:true}));
+        this.scene.add(this.mesh); this.camera.position.z = 40;
+        const anim = () => { requestAnimationFrame(anim); this.mesh.rotation.y += 0.01; this.renderer.render(this.scene, this.camera); };
+        anim();
+    }
+};
+
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+</script>
+</body>
+</html>
